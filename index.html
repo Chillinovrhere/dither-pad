@@ -1,0 +1,891 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dither Pad</title>
+<meta name="description" content="Turn any photo into crisp dither art in your own colours. Free, runs in your browser, saves as a PNG, JPG or SVG.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4' shape-rendering='crispEdges'%3E%3Cpath fill='%23EFE6DE' d='M0 0h4v4H0z'/%3E%3Cpath fill='%239A0002' d='M0 0h1v1H0zM2 0h1v1H2zM1 1h1v1H1zM3 1h1v1H3zM0 2h4v1H0zM0 3h4v1H0z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cream: #EFE6DE;
+    --cherry: #9A0002;
+    --ink: #141210;
+    --ink-2: #5d5650;
+    --line: #d6ccc2;
+    --panel: #e6dcd2;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--cream); color: var(--ink);
+    font: 13px/1.45 "Space Mono", ui-monospace, Consolas, monospace;
+    display: grid; grid-template-columns: 340px 1fr; min-height: 100vh;
+  }
+  aside { border-right: 1.5px solid var(--ink); padding: 18px 16px 28px; overflow-y: auto; max-height: 100vh; }
+  h1 { font-size: 22px; margin: 0 0 2px; letter-spacing: -0.02em; }
+  h1 span { color: var(--cherry); }
+  .sub { color: var(--ink-2); margin: 0 0 18px; }
+  fieldset { border: 0; border-top: 1.5px solid var(--ink); margin: 0; padding: 12px 0 14px; display: grid; gap: 10px; }
+  legend { font-weight: 700; padding-right: 8px; }
+  label.row { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; }
+  label.row input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--cherry); }
+  output { color: var(--ink-2); }
+  select, button, input[type=color] { font: inherit; color: inherit; }
+  select { width: 100%; padding: 7px 8px; border: 1.5px solid var(--ink); background: var(--cream); border-radius: 0; }
+  details summary { cursor: pointer; padding: 6px 0; }
+  .fine { display: grid; gap: 10px; padding-top: 6px; }
+  .pad { position: relative; isolation: isolate; touch-action: none; border: 1.5px solid var(--ink); cursor: crosshair; }
+  .pad canvas { display: block; width: 100%; height: 230px; }
+  .dot { position: absolute; transform: translate(-50%, -50%); width: 48px; height: 48px; padding: 0; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--ink); cursor: grab; font-size: 10px; touch-action: none; }
+  .dot[aria-pressed=true] { z-index: 1; box-shadow: 0 0 0 1.5px var(--ink), 0 0 0 5px var(--cream), 0 0 0 6.5px var(--ink); }
+  .strength { margin-top: 10px; }
+  .chips { display: grid; grid-template-columns: repeat(8, 1fr); margin-top: 6px; }
+  .chips button { height: 44px; border: 0; padding: 0; cursor: pointer; }
+  .chips button:hover { outline: 3px solid var(--ink); outline-offset: -3px; }
+  .ramp { height: 64px; border: 1.5px solid var(--ink); cursor: copy; }
+  .ramp canvas { width: 100%; height: 100%; display: block; }
+  .stops { position: relative; isolation: isolate; height: 60px; margin: 0 19px; }
+  .stop { position: absolute; top: 8px; transform: translateX(-50%); width: 38px; height: 46px; padding: 0; border: 1.5px solid var(--ink); cursor: grab; touch-action: none; }
+  .stop[aria-pressed=true] { box-shadow: 0 0 0 2px var(--cream), 0 0 0 5px var(--cherry); z-index: 1; }
+  .ends { display: flex; justify-content: space-between; color: var(--ink-2); }
+  .edit { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
+  .edit input { min-width: 0; height: 44px; border: 1.5px solid var(--ink); background: none; padding: 0 8px; font: inherit; font-size: 16px; text-transform: uppercase; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .edit button, .pair button { min-height: 44px; padding: 0 12px; border: 1.5px solid var(--ink); background: none; cursor: pointer; }
+  .edit button:hover, .pair button:hover { background: var(--ink); color: var(--cream); }
+  button:disabled { opacity: .4; pointer-events: none; }
+  .check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  .check input { accent-color: var(--cherry); width: 16px; height: 16px; }
+  .btn { display: block; width: 100%; padding: 11px; border: 1.5px solid var(--ink); background: var(--ink); color: var(--cream); cursor: pointer; font-weight: 700; }
+  .btn:hover { background: var(--cherry); border-color: var(--cherry); }
+  .btn--ghost { background: transparent; color: var(--ink); }
+  .btn--ghost:hover { color: var(--cream); }
+  .btns { display: grid; gap: 8px; }
+  .hint { color: var(--ink-2); font-size: 12px; margin: 0; }
+  main { position: relative; display: grid; place-items: center; padding: 24px 24px 68px; overflow: hidden; height: 100vh; }
+  main:has(#out:not([hidden])) { touch-action: none; }
+  main.zoomed { cursor: grab; }
+  main.moving { cursor: grabbing; }
+  main.drag { outline: 3px dashed var(--cherry); outline-offset: -14px; }
+  .stage { width: 100%; display: grid; place-items: center; }
+  /* One canvas pixel per dot; --w and --h are the photo's size, so it fits the space without changing shape. */
+  #out { --fit: calc(100vh - 92px); --zoom: 1; transform-origin: 0 0; image-rendering: pixelated; aspect-ratio: var(--w) / var(--h); width: min(100%, var(--w) * 1px, var(--fit) * var(--w) / var(--h)); height: auto; box-shadow: 0 0 0 calc(1.5px / var(--zoom)) var(--ink); }
+  .checker { background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / calc(16px / var(--zoom, 1)) calc(16px / var(--zoom, 1)); }
+  .empty { text-align: center; max-width: 34ch; padding: 24px; border: 0; background: none; cursor: pointer; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 3px solid var(--cherry); outline-offset: 2px; }
+  .empty b { display: block; font-size: 18px; margin-bottom: 6px; }
+  .foot { position: absolute; inset: auto 0 -1px; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 52px; padding: 0 24px; background: var(--cream); }
+  .info { margin: 0; color: var(--ink-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .zoom { display: flex; flex: none; }
+  .zoom button { min-width: 44px; height: 40px; padding: 0 8px; border: 1.5px solid var(--ink); background: var(--cream); cursor: pointer; }
+  .zoom button + button { margin-left: -1.5px; }
+  .zoom button:hover { background: var(--ink); color: var(--cream); }
+  .zoom #zoomto { min-width: 60px; }
+  /* Save sheet */
+  dialog { padding: 0; border: 1.5px solid var(--ink); background: var(--cream); color: var(--ink); width: min(1080px, calc(100vw - 48px)); height: min(780px, calc(100vh - 48px)); max-width: none; max-height: none; }
+  dialog[open] { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 340px; }
+  dialog::backdrop { background: rgba(20, 18, 16, .55); }
+  .dhead { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-bottom: 1.5px solid var(--ink); }
+  .dhead h2 { font-size: 18px; margin: 0; }
+  .plain { min-height: 44px; padding: 0 12px; border: 1.5px solid var(--ink); background: none; cursor: pointer; }
+  .plain:hover { background: var(--ink); color: var(--cream); }
+  .preview { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; padding: 16px; border-right: 1.5px solid var(--ink); }
+  .fitbox { display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; }
+  .shot { position: relative; overflow: hidden; outline: 1.5px solid var(--ink); outline-offset: -1.5px; }
+  .shot canvas { display: block; width: 100%; height: 100%; }
+  .shot.crops { cursor: pointer; touch-action: none; }
+  .frame { position: absolute; border: 2px solid #fff; outline: 1.5px solid var(--ink); box-shadow: 0 0 0 100vmax rgba(20, 18, 16, .62); cursor: grab; }
+  .frame:active { cursor: grabbing; }
+  .frame:focus-visible { outline: 3px solid var(--cherry); outline-offset: -5px; }
+  .preview .hint { text-align: center; min-height: 2.9em; }
+  .opts { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
+  .choices { overflow-y: auto; padding: 4px 16px 8px; }
+  .choices fieldset { border: 0; padding: 6px 0 12px; gap: 8px; min-width: 0; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding-left: 1.5px; }
+  .seg label { position: relative; margin-left: -1.5px; cursor: pointer; }
+  .seg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .seg span { display: grid; place-content: center; justify-items: center; min-height: 44px; height: 100%; padding: 6px 0; border: 1.5px solid var(--ink); text-align: center; line-height: 1.25; }
+  .seg small { font-size: 11px; }
+  .seg label:hover span { background: var(--panel); }
+  .seg input:checked + span { background: var(--ink); color: var(--cream); }
+  .seg input:focus-visible + span { outline: 3px solid var(--cherry); outline-offset: 2px; position: relative; z-index: 1; }
+  .seg input:disabled + span { color: var(--ink-2); background: none; text-decoration: line-through; cursor: default; }
+  .shapes span { grid-template-rows: 38px auto auto; font-size: 12px; }
+  .shapes i { align-self: center; border: 1.5px solid currentColor; }
+  .field { display: grid; gap: 4px; }
+  .field input { width: 100%; height: 44px; padding: 0 8px; border: 1.5px solid var(--ink); border-radius: 0; background: none; color: inherit; font: inherit; font-size: 16px; }
+  .done { display: grid; gap: 8px; padding: 12px 16px; border-top: 1.5px solid var(--ink); }
+  .done p { margin: 0; }
+  .twin { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+  @media (max-width: 760px) {
+    dialog { width: 100vw; height: 94vh; height: 94dvh; margin: auto 0 0; border-width: 1.5px 0 0; }
+    dialog[open] { grid-template: auto 34vh minmax(0, 1fr) / minmax(0, 1fr); }
+    .preview { padding: 10px 12px 4px; gap: 4px; border-right: 0; border-bottom: 1.5px solid var(--ink); }
+    .done { padding: 8px 16px 12px; gap: 6px; }
+    body { grid-template-columns: 1fr; }
+    aside { border-right: 0; border-bottom: 1.5px solid var(--ink); max-height: none; padding: 16px; }
+    /* Photo first and pinned, so you can see it change while you move the sliders. */
+    main { order: -1; position: sticky; top: 0; z-index: 1; flex: none; height: 46vh; min-height: 0; padding: 12px 12px 58px; background: var(--cream); border-bottom: 1.5px solid var(--ink); }
+    #out { --fit: calc(46vh - 72px); }
+    .foot { height: 50px; padding: 0 12px; }
+    .zoom button { height: 44px; }
+    body { display: flex; flex-direction: column; height: auto; }
+    select, summary, .check { min-height: 44px; }
+    summary { align-content: center; }
+    select { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Dither <span>Pad</span></h1>
+  <p class="sub">Drop, paste or open an image. It stays on your device, nothing gets uploaded.</p>
+
+  <fieldset>
+    <legend>Image</legend>
+    <div class="btns">
+      <button class="btn btn--ghost" id="open">Open image</button>
+      <input type="file" id="file" accept="image/*" hidden>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Style</legend>
+    <select id="algo">
+      <optgroup label="Error diffusion (organic grain)">
+        <option value="fs">Floyd-Steinberg</option>
+        <option value="atkinson" selected>Atkinson (classic Mac, punchy)</option>
+        <option value="jjn">Jarvis-Judice-Ninke (soft)</option>
+        <option value="stucki">Stucki (clean)</option>
+        <option value="sierra">Sierra Lite (fast, gritty)</option>
+      </optgroup>
+      <optgroup label="Ordered (pattern grid)">
+        <option value="bayer2">Bayer 2×2</option>
+        <option value="bayer4">Bayer 4×4</option>
+        <option value="bayer8">Bayer 8×8</option>
+        <option value="lines">Horizontal lines</option>
+      </optgroup>
+      <optgroup label="Other">
+        <option value="noise">Random noise (rough)</option>
+        <option value="threshold">Hard threshold (stencil)</option>
+      </optgroup>
+    </select>
+    <label class="row">Pixel size <output id="o-px">2</output><input type="range" id="px" min="1" max="12" value="2"></label>
+    <details>
+      <summary>Fine tune</summary>
+      <div class="fine">
+    <label class="row">Threshold <output id="o-th">128</output><input type="range" id="th" min="0" max="255" value="128"></label>
+    <label class="row">Brightness <output id="o-br">0</output><input type="range" id="br" min="-100" max="100" value="0"></label>
+    <label class="row">Contrast <output id="o-ct">0</output><input type="range" id="ct" min="-100" max="100" value="0"></label>
+    <label class="row">Grain spread <output id="o-sp">100%</output><input type="range" id="sp" min="0" max="100" value="100"></label>
+    <label class="check"><input type="checkbox" id="inv"> Invert</label>
+      </div>
+    </details>
+  </fieldset>
+
+  <fieldset>
+    <legend>Colours</legend>
+    <p class="hint">Drag a dot to change its colour. Slide its handle on the strip for more or less of it.</p>
+    <div>
+      <div class="pad" id="field"><canvas width="292" height="230"></canvas></div>
+      <label class="row strength"><span id="vividname">Ink strength</span><input type="range" id="vivid" min="0" max="100"></label>
+    </div>
+    <div id="fromphoto" hidden>Colours from your photo<div class="chips" id="chips"></div></div>
+    <div>
+      <div class="ramp" id="ramp"><canvas width="292" height="34"></canvas></div>
+      <div class="stops" id="stops"></div>
+      <div class="ends"><span>Shadows</span><span>Highlights</span></div>
+    </div>
+    <div class="edit"><input id="code" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Colour code"><button id="add">Add</button><button id="remove">Remove</button></div>
+    <div class="pair"><button id="swap">Swap</button><button id="surprise">Surprise me</button></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Save</legend>
+    <button class="btn" id="opensave" disabled>Save</button>
+    <p class="hint">Pick the shape, size and file type next.</p>
+  </fieldset>
+</aside>
+
+<main id="drop">
+  <div class="stage" id="stage">
+    <button class="empty" id="empty"><b>No image yet</b>Tap here to pick one, or drag or paste it in.</button>
+    <canvas id="out" tabindex="0" role="img" aria-label="Your dithered image. Arrow keys move, plus and minus zoom, 0 fits it." hidden></canvas>
+  </div>
+  <div class="foot">
+    <p class="info" id="info"></p>
+    <div class="zoom" id="zoom" hidden>
+      <button id="zoomout" aria-label="Zoom out">−</button><button id="zoomto" title="Show at actual size">100%</button><button id="zoomin" aria-label="Zoom in">+</button><button id="zoomfit">Fit</button>
+    </div>
+  </div>
+</main>
+
+<dialog id="sheet" aria-labelledby="sheettitle">
+  <div class="dhead"><h2 id="sheettitle">Save your picture</h2><button class="plain" id="closesheet">Close</button></div>
+  <div class="preview">
+    <div class="fitbox" id="fitbox">
+      <div class="shot" id="shot"><canvas id="mini" role="img" aria-label="Your whole picture"></canvas><div class="frame" id="frame" tabindex="0" role="group" aria-label="The part you keep. Arrow keys move it." hidden></div></div>
+    </div>
+    <p class="hint" id="kept"></p>
+  </div>
+  <div class="opts">
+    <form class="choices" id="choices">
+      <fieldset><legend>Shape</legend><div class="seg shapes">
+            <label><input type="radio" name="shape" value="0" checked><span><i style="width:32px;height:24px"></i>Full<small>all</small></span></label>
+            <label><input type="radio" name="shape" value="1"><span><i style="width:28px;height:28px"></i>Square<small>1:1</small></span></label>
+            <label><input type="radio" name="shape" value="0.8"><span><i style="width:26px;height:32px"></i>Post<small>4:5</small></span></label>
+            <label><input type="radio" name="shape" value="0.5625"><span><i style="width:20px;height:35px"></i>Story<small>9:16</small></span></label>
+            <label><input type="radio" name="shape" value="1.77778"><span><i style="width:36px;height:20px"></i>Wide<small>16:9</small></span></label>
+      </div></fieldset>
+      <fieldset><legend>Size</legend><div class="seg">
+            <label><input type="radio" name="size" value="1" checked><span>Original<small></small></span></label>
+            <label><input type="radio" name="size" value="2"><span>2x<small></small></span></label>
+            <label><input type="radio" name="size" value="4"><span>4x<small></small></span></label>
+      </div>
+        <label class="field">Or type a width in px<input type="number" id="wide" min="1" step="1" inputmode="numeric"></label>
+        <p class="hint" id="sizenote"></p>
+      </fieldset>
+      <fieldset><legend>File type</legend><div class="seg">
+            <label><input type="radio" name="type" value="png" checked><span>PNG</span></label>
+            <label><input type="radio" name="type" value="jpg"><span>JPG</span></label>
+            <label><input type="radio" name="type" value="svg"><span>SVG</span></label>
+      </div>
+        <p class="hint" id="typenote"></p>
+        <label class="check"><input type="checkbox" id="clear"> See-through background</label>
+        <p class="hint" id="clearnote"></p>
+      </fieldset>
+    </form>
+    <div class="done">
+      <p>File size: <b id="bytes"></b></p>
+      <button class="btn" id="save">Save</button>
+      <div class="twin"><button class="plain" id="copy">Copy image</button><button class="plain" id="share" hidden>Share</button></div>
+      <p class="hint" id="msg" role="status"></p>
+    </div>
+  </div>
+</dialog>
+
+<!-- Runs off the main thread, so the sliders never wait for the pixels. -->
+<script id="worker" type="text/plain">
+  // Error diffusion kernels: [dx, dy, weight], plus the divisor.
+  const KERNELS = {
+    fs: [[[1,0,7],[-1,1,3],[0,1,5],[1,1,1]], 16],
+    atkinson: [[[1,0,1],[2,0,1],[-1,1,1],[0,1,1],[1,1,1],[0,2,1]], 8],
+    jjn: [[[1,0,7],[2,0,5],[-2,1,3],[-1,1,5],[0,1,7],[1,1,5],[2,1,3],[-2,2,1],[-1,2,3],[0,2,5],[1,2,3],[2,2,1]], 48],
+    stucki: [[[1,0,8],[2,0,4],[-2,1,2],[-1,1,4],[0,1,8],[1,1,4],[2,1,2],[-2,2,1],[-1,2,2],[0,2,4],[1,2,2],[2,2,1]], 42],
+    sierra: [[[1,0,2],[-1,1,1],[0,1,1]], 4],
+  };
+  // Bayer matrices built recursively, normalised to 0..1.
+  const bayer = n => {
+    let m = [[0]];
+    while (m.length < n) {
+      const s = m.length, next = [];
+      for (let y = 0; y < s * 2; y++) { next[y] = []; for (let x = 0; x < s * 2; x++) {
+        const v = m[y % s][x % s] * 4; const q = (y < s ? 0 : 2) + (x < s ? 0 : 1);
+        next[y][x] = v + [0, 2, 3, 1][q];
+      } }
+      m = next;
+    }
+    const N = n * n; return m.map(r => r.map(v => (v + 0.5) / N));
+  };
+  const BAYER = { bayer2: bayer(2), bayer4: bayer(4), bayer8: bayer(8) };
+  // The draft and the full picture each keep their own dots: { px, w, h, grey, mask, key }.
+  let photo = null, layers = {}, stop = false;
+
+  // Lets a waiting message in, so a long job can be told to stop.
+  const { port1, port2 } = new MessageChannel();
+  const stopped = () => new Promise(done => { port1.onmessage = () => done(stop); port2.postMessage(0); });
+
+  // Shrink the photo to one pixel per dot and keep its brightness. Only redone when the pixel size changes.
+  function readGrey(px) {
+    const w = Math.max(1, Math.round(photo.width / px)), h = Math.max(1, Math.round(photo.height / px));
+    const g = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
+    g.drawImage(photo, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data;
+    const grey = new Float32Array(w * h);
+    for (let i = 0, p = 0; i < grey.length; i++, p += 4) {
+      const a = d[p + 3] / 255; // transparent source pixels count as paper
+      grey[i] = (0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2]) * a + 255 * (1 - a);
+    }
+    return { px, w, h, grey, mask: new Uint8Array(w * h), key: '' };
+  }
+
+  // Dithers one row and pushes its error onto the neighbours. Written out longhand for each kernel size and
+  // number of colours, about twice as fast as looping.
+  const rowFns = {};
+  const list = (n, f, sep) => Array.from({ length: n }, (_, j) => f(j)).join(sep);
+  const rowFn = (n, colours) => rowFns[n + '/' + colours] ??= new Function('buf', 'mask', 'i', 'b', 'step', 'w', 'cuts', 'tones', 'off', 'wt', `
+    const ${list(n, j => `o${j} = off[${j}], w${j} = wt[${j}]`, ',')}, ${list(colours - 1, j => `c${j} = cuts[${j}]`, ',')};
+    for (let c = 0; c < w; c++, i += step, b += step) {
+      const old = buf[b], k = ${list(colours - 1, j => `(old >= c${j})`, ' + ')} + 0, err = old - tones[k];
+      mask[i] = k;
+      ${list(n, j => `buf[b + o${j}] += err * w${j};`, '')}
+    }`);
+
+  // Dither the grey image into a mask of colour numbers, 0 = ink (darkest end) up to paper (lightest end).
+  // Each colour sits at a tone; between two neighbours the dots mix. Returns false if told to stop part way.
+  async function dither({ algo, th, br, ct, spread, inv, at }, { w, h, grey, mask }) {
+    const f = (259 * (ct + 255)) / (255 * (259 - ct)), gain = inv ? -f : f;
+    const base = f * (br * 1.28 - 128) + 128, add = inv ? 255 - base : base;
+    const tones = Float64Array.from(at, v => v * 255), last = tones.length - 1;
+    // Halfway between neighbours, shifted by the threshold slider. Ink at 0 and paper at 255 cut at exactly th.
+    const cuts = Float64Array.from({ length: last }, (_, k) => (tones[k] + tones[k + 1]) / 2 + th - 127.5);
+    // Pulled-in ends mean solid colour past them, so tones out there must not build up error.
+    const lo = at[0] > 0 ? tones[0] : -Infinity, hi = at[last] < 1 ? tones[last] : Infinity;
+    if (KERNELS[algo]) {
+      // Three rows at a time: this one and the two it pushes error into. Two spare columns each side catch
+      // error pushed past the edges, so no bounds checks.
+      const W = w + 4, buf = new Float32Array(W * 3);
+      const fill = (row, y) => {
+        buf.fill(0, row * W, (row + 1) * W);
+        if (y < h) for (let x = 0, i = y * w, b = row * W + 2; x < w; x++) buf[b++] = Math.min(hi, Math.max(lo, grey[i++] * gain + add));
+      };
+      const [k, div] = KERNELS[algo], run = rowFn(k.length, tones.length);
+      const wt = Float64Array.from(k, c => c[2] * spread / div);
+      const ltr = Int32Array.from(k, c => c[1] * W + c[0]), rtl = Int32Array.from(k, c => c[1] * W - c[0]);
+      fill(0, 0); fill(1, 1); fill(2, 2);
+      for (let y = 0; y < h; y++) {
+        if (y % 128 === 127 && await stopped()) return false;
+        // Serpentine: alternate direction each row to avoid streaks.
+        if (y & 1) run(buf, mask, y * w + w - 1, w + 1, -1, w, cuts, tones, rtl, wt);
+        else run(buf, mask, y * w, 2, 1, w, cuts, tones, ltr, wt);
+        buf.copyWithin(0, W); fill(2, y + 3);
+      }
+      return true;
+    }
+    const m = BAYER[algo] || (algo === 'lines' ? [[0.125], [0.375], [0.625], [0.875]] : [[0.5]]);
+    const noise = algo === 'noise';
+    let seed = 1; // same noise every time, so the grain holds still while you move a slider
+    for (let y = 0, i = 0; y < h; y++) {
+      if (y % 128 === 127 && await stopped()) return false;
+      const row = Float64Array.from(m[y % m.length], v => (v - 0.5) * spread), s = row.length;
+      for (let x = 0; x < w; x++, i++) {
+        const v = grey[i] * gain + add; let t = row[x % s], k = 0;
+        if (noise) {
+          seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+          t += ((seed >>> 0) / 4294967296 - 0.5) * spread;
+        }
+        while (k < last && v >= t * (tones[k + 1] - tones[k]) + cuts[k]) k++;
+        mask[i] = k;
+      }
+    }
+    return true;
+  }
+
+  // An error inside an async function never reaches worker.onerror, so send it back by hand.
+  onmessage = e => handle(e.data).catch(err => postMessage({ error: String(err) }));
+  async function handle(data) {
+    if (data.stop) { stop = true; return; }
+    if (data.photo) { photo = data.photo; layers = {}; return; }
+    stop = false;
+    const { layer, px, colours, clear, ...style } = data, key = JSON.stringify(style);
+    if (layers[layer]?.px !== px) layers[layer] = readGrey(px);
+    const dots = layers[layer], { w, h, mask } = dots;
+    if (dots.key !== key) {
+      dots.key = '';
+      if (!await dither(style, dots)) { postMessage(null); return; }
+      dots.key = key;
+    }
+    const img = new ImageData(w, h), out = new Uint32Array(img.data.buffer);
+    const abgr = ([r, g, b]) => (255 << 24 | b << 16 | g << 8 | r) >>> 0;
+    const fill = Uint32Array.from(colours, abgr);
+    if (clear) fill[fill.length - 1] = 0;
+    for (let i = 0; i < out.length; i++) out[i] = fill[mask[i]];
+    postMessage(img, [img.data.buffer]);
+  }
+</script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const out = $('out'), ctx = out.getContext('2d');
+  let src = null, srcName = 'photo';
+
+  const val = id => Number($(id).value);
+
+  const worker = new Worker(URL.createObjectURL(new Blob([$('worker').textContent], { type: 'text/javascript' })));
+
+  const say = t => { $('info').textContent = t; };
+
+  // Phone cameras shoot up to 48 MP. Past this the browser stalls or refuses the canvas.
+  const MAX_SIDE = 4000;
+
+  function load(file) {
+    if (!file) return;
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = async () => {
+      const k = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const photo = await createImageBitmap(c);
+      worker.postMessage({ photo }, [photo]);
+      src = { width: c.width, height: c.height }; srcName = (file.name || 'pasted').replace(/\.[^.]+$/, '');
+      $('empty').hidden = true; out.hidden = $('zoom').hidden = false; view = { zoom: 1, x: 0, y: 0 }; crop = { x: .5, y: .5 };
+      if ($('sheet').open) $('sheet').close();
+      out.style.setProperty('--w', c.width); out.style.setProperty('--h', c.height);
+      showView();
+      photoColours(c);
+      render();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); say("Can't open that file here. Try a JPG or PNG."); };
+    img.src = url;
+  }
+
+  const dotsAcross = () => ['width', 'height'].map(k => Math.max(1, Math.round(src[k] / val('px'))));
+
+  const label = () => {
+    const [w, h] = dotsAcross();
+    say(`${w * val('px')}×${h * val('px')} px · ${w}×${h} dots · ${srcName}`);
+  };
+
+  // One job at a time. Slider moves that land mid-job collapse into one more run with the newest settings.
+  // Past DRAFT_OVER dots a full run can't keep up with a drag, so moves show a draft (about as many dots as
+  // the screen has pixels) and the full picture replaces it on the first pause. Saving always waits for the full one.
+  const DRAFT_OVER = 1.5e6, DRAFT_DOTS = 1e6, PAUSE_MS = 120;
+  let version = 0, dirty = false, sharp = true, sharpening = false, running = null;
+  function render() {
+    if (!src) return;
+    dirty = true;
+    if (sharpening) worker.postMessage({ stop: true });
+    running ??= run().catch(() => {
+      $('opensave').disabled = true;
+      say("This browser can't make the picture. Update it, or try a smaller photo.");
+    }).finally(() => { running = null; });
+  }
+  async function run() {
+    while (dirty || !sharp) {
+      if (!dirty) {
+        await new Promise(done => setTimeout(done, PAUSE_MS));
+        if (dirty) continue;
+      }
+      const { width, height } = src, [w, h] = dotsAcross();
+      const draft = dirty && w * h > DRAFT_OVER;
+      dirty = false; sharp = !draft; sharpening = !draft && w * h > DRAFT_OVER;
+      const img = await new Promise((done, fail) => {
+        worker.onmessage = e => e.data?.error ? fail(new Error(e.data.error)) : done(e.data);
+        worker.onerror = fail;
+        worker.postMessage({
+          layer: draft ? 'draft' : 'full', px: draft ? Math.sqrt(width * height / DRAFT_DOTS) : val('px'), algo: $('algo').value, th: val('th'), br: val('br'), ct: val('ct'), spread: val('sp') / 100,
+          inv: $('inv').checked, at: stops.map(s => s.at), colours: stops.map(s => rgb(s.hex)), clear: $('clear').checked,
+        });
+      });
+      sharpening = false;
+      if (!img) continue; // stopped: a newer move is waiting
+      if (out.width !== img.width || out.height !== img.height) { out.width = img.width; out.height = img.height; }
+      ctx.putImageData(img, 0, 0); version++;
+      $('opensave').disabled = false;
+      out.classList.toggle('checker', $('clear').checked);
+      label();
+      if ($('sheet').open) paintSheet();
+    }
+  }
+
+  // ---- Save sheet. Everything is worked out in dots, then scaled by a whole number so every dot stays square. ----
+  const MAX_AREA = 60e6, MAX_EDGE = 16384, SVG_DOTS = 1e6;
+  const NOTES = { png: 'Sharp, and works everywhere.', jpg: 'For places that refuse PNG. Dots go slightly soft.', svg: 'Sharp at any size, for print and design apps.' };
+  let crop = { x: .5, y: .5 }; // where the box sits in its spare room, 0 to 1
+  const sheet = $('sheet'), frame = $('frame'), picked = name => $('choices').elements[name].value;
+
+  function job(type = picked('type')) {
+    const [W, H] = dotsAcross(), ratio = Number(picked('shape')) || W / H, wide = Number($('wide').value);
+    const w = Math.max(1, W / H > ratio ? Math.round(H * ratio) : W), h = Math.max(1, W / H > ratio ? H : Math.round(W / ratio));
+    const most = Math.max(1, Math.floor(Math.min(MAX_EDGE / w, MAX_EDGE / h, Math.sqrt(MAX_AREA / (w * h)))));
+    const k = clamp(wide > 0 ? Math.round(wide / w) : val('px') * Number(picked('size') || 1), 1, most);
+    return { type, W, H, w, h, k, most, x: Math.round(crop.x * (W - w)), y: Math.round(crop.y * (H - h)) };
+  }
+
+  function paintMini() {
+    const [W, H] = dotsAcross(), room = $('fitbox'), k = Math.min(room.clientWidth / W, room.clientHeight / H);
+    if (!(k > 0)) return;
+    const w = Math.max(1, Math.floor(W * k)), h = Math.max(1, Math.floor(H * k)), c = $('mini'), g = c.getContext('2d');
+    $('shot').style.width = w + 'px'; $('shot').style.height = h + 'px';
+    c.width = Math.round(w * devicePixelRatio); c.height = Math.round(h * devicePixelRatio);
+    if (picked('type') === 'jpg') { g.fillStyle = stops.at(-1).hex; g.fillRect(0, 0, c.width, c.height); }
+    g.imageSmoothingEnabled = c.width < out.width; g.imageSmoothingQuality = 'high';
+    g.drawImage(out, 0, 0, c.width, c.height);
+    $('shot').classList.toggle('checker', $('clear').checked);
+  }
+
+  function paintSheet(moved) {
+    if (!moved) paintMini();
+    const o = job(), loose = o.w < o.W || o.h < o.H, jpg = o.type === 'jpg', big = o.w * o.h > SVG_DOTS;
+    const size = `${o.w * o.k} × ${o.h * o.k}`, wide = Number($('wide').value);
+    frame.hidden = !loose; $('shot').classList.toggle('crops', loose);
+    Object.assign(frame.style, { left: o.x / o.W * 100 + '%', top: o.y / o.H * 100 + '%', width: o.w / o.W * 100 + '%', height: o.h / o.H * 100 + '%' });
+    $('kept').textContent = loose ? 'Drag the box over the part you want to keep.' : 'Saving the whole picture. Pick a shape to crop it.';
+    for (const b of $('choices').elements.size) {
+      const k = val('px') * b.value;
+      b.disabled = b.value > 1 && k > o.most;
+      b.nextElementSibling.lastChild.textContent = b.disabled ? 'too big' : o.w * Math.min(k, o.most) + ' px';
+    }
+    $('sizenote').textContent = wide > 0 && wide !== o.w * o.k ? `Dots stay perfect squares, so the closest is ${o.w * o.k} px.` : `Each dot is ${o.k} px wide.`;
+    $('typenote').textContent = o.type === 'svg' && big ? 'Too many dots for an SVG. Raise the pixel size, or use PNG.' : NOTES[o.type];
+    $('clear').disabled = jpg;
+    $('clearnote').textContent = jpg ? "JPG can't be see-through." : 'The lightest colour becomes empty.';
+    $('save').disabled = $('share').disabled = o.type === 'svg' && big;
+    $('save').textContent = `Save ${o.type.toUpperCase()}, ${size}`;
+    weigh();
+  }
+
+  // One path per colour, one small box per run of matching dots.
+  function svg({ x, y, w, h, k }) {
+    const dots = new Uint32Array(ctx.getImageData(x, y, w, h).data.buffer), paths = new Map();
+    for (let r = 0; r < h; r++) for (let c = 0, e; c < w; c = e) {
+      const colour = dots[r * w + c];
+      for (e = c + 1; e < w && dots[r * w + e] === colour;) e++;
+      if (!(colour >>> 24)) continue;
+      if (!paths.has(colour)) paths.set(colour, []);
+      paths.get(colour).push(`M${c} ${r}h${e - c}v1h${c - e}z`);
+    }
+    return new Blob([`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w * k}" height="${h * k}" shape-rendering="crispEdges">`,
+      ...[...paths].map(([v, d]) => `<path fill="${hex([v & 255, v >> 8 & 255, v >> 16 & 255])}" d="${d.join('')}"/>`), '</svg>'], { type: 'image/svg+xml' });
+  }
+
+  async function encode(o) {
+    if (o.type === 'svg') return svg(o);
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = o.w * o.k; c.height = o.h * o.k;
+    if (o.type === 'jpg') { g.fillStyle = stops.at(-1).hex; g.fillRect(0, 0, c.width, c.height); }
+    g.imageSmoothingEnabled = false;
+    g.drawImage(out, o.x, o.y, o.w, o.h, 0, 0, c.width, c.height);
+    const b = await new Promise(done => c.toBlob(done, o.type === 'jpg' ? 'image/jpeg' : 'image/png', 1));
+    c.width = c.height = 0; // hands the memory back straight away on phones
+    if (!b) throw new Error('Too big for this device to save. Pick a smaller size.');
+    return b;
+  }
+  // The last file made is kept, so Save, Share and the file size don't each make it again.
+  let made = { key: '', file: null };
+  async function makeFile(o) {
+    while (running) await running; // so the file always matches the latest settings
+    const key = [version, o.type, o.x, o.y, o.w, o.h, o.k].join();
+    if (made.key !== key) {
+      const file = encode(o);
+      made = { key, file };
+      file.catch(() => { if (made.file === file) made = { key: '', file: null }; });
+    }
+    return made.file;
+  }
+
+  let weighing = 0;
+  function weigh() {
+    clearTimeout(weighing);
+    $('bytes').textContent = '...';
+    if ($('save').disabled) return;
+    const turn = weighing = setTimeout(async () => {
+      const n = await makeFile(job()).then(b => b.size, () => 0);
+      if (turn === weighing) $('bytes').textContent = !n ? 'too big for this device' : n < 1048576 ? Math.ceil(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+    }, 350);
+  }
+
+  const fileName = o => `${srcName}-${$('algo').value}-${o.w * o.k}x${o.h * o.k}.${o.type}`;
+  const tell = t => { $('msg').textContent = t; };
+
+  $('opensave').onclick = () => { tell(''); sheet.showModal(); paintSheet(); };
+  $('closesheet').onclick = () => sheet.close();
+  sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); });
+  $('choices').addEventListener('submit', e => e.preventDefault());
+  $('choices').addEventListener('input', e => {
+    tell('');
+    if (e.target.name === 'size') $('wide').value = '';
+    if (e.target.id === 'wide') for (const b of $('choices').elements.size) b.checked = !e.target.value && b.value === '1';
+    paintSheet();
+  });
+  new ResizeObserver(() => { if (sheet.open && src) paintMini(); }).observe($('fitbox'));
+
+  // Drag the box, or press anywhere on the picture to bring it there.
+  function moveCrop(x, y) {
+    const o = job();
+    if (o.W > o.w) crop.x = clamp(x / (o.W - o.w), 0, 1);
+    if (o.H > o.h) crop.y = clamp(y / (o.H - o.h), 0, 1);
+    tell(''); paintSheet(true);
+  }
+  let held = null;
+  $('shot').addEventListener('pointerdown', e => {
+    if (frame.hidden || e.button) return;
+    const o = job(), r = $('shot').getBoundingClientRect(), k = o.W / r.width, x = (e.clientX - r.left) * k, y = (e.clientY - r.top) * k;
+    const inside = e.target === frame;
+    held = { id: e.pointerId, dx: inside ? x - o.x : o.w / 2, dy: inside ? y - o.y : o.h / 2 };
+    $('shot').setPointerCapture(e.pointerId);
+    if (!inside) moveCrop(x - held.dx, y - held.dy);
+  });
+  $('shot').addEventListener('pointermove', e => {
+    if (held?.id !== e.pointerId) return;
+    const r = $('shot').getBoundingClientRect(), k = job().W / r.width;
+    moveCrop((e.clientX - r.left) * k - held.dx, (e.clientY - r.top) * k - held.dy);
+  });
+  for (const t of ['pointerup', 'pointercancel']) $('shot').addEventListener(t, () => { held = null; });
+  frame.addEventListener('keydown', e => {
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const o = job(), step = Math.max(1, Math.round(o.W / (e.shiftKey ? 10 : 50)));
+    moveCrop(o.x + d[0] * step, o.y + d[1] * step);
+  });
+
+  $('save').addEventListener('click', async () => {
+    const o = job();
+    try {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(await makeFile(o));
+      a.download = fileName(o);
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+      tell('Saved.');
+    } catch (e) { tell(e.message); }
+  });
+  $('copy').hidden = !(navigator.clipboard?.write && window.ClipboardItem);
+  $('copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': makeFile(job('png')) })]);
+      tell('Copied as a PNG. Paste it anywhere.');
+    } catch { tell("Couldn't copy it here. Use Save instead."); }
+  });
+  $('share').hidden = !navigator.canShare?.({ files: [new File(['x'], 'a.png', { type: 'image/png' })] });
+  $('share').addEventListener('click', async () => {
+    const o = job();
+    try {
+      const b = await makeFile(o);
+      await navigator.share({ files: [new File([b], fileName(o), { type: b.type })] });
+    } catch (e) { if (e.name !== 'AbortError') tell("Couldn't share it here. Use Save instead."); }
+  });
+
+  // Controls
+  const outs = { px: v => v, th: v => v, br: v => v, ct: v => v, sp: v => v + '%' };
+  for (const id of Object.keys(outs)) {
+    $(id).addEventListener('input', () => { $('o-' + id).textContent = outs[id]($(id).value); render(); });
+  }
+  for (const id of ['algo', 'inv', 'clear']) $(id).addEventListener('input', render);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const hex = c => '#' + c.map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
+  const lum = h => { const [r, g, b] = rgb(h); return 0.299 * r + 0.587 * g + 0.114 * b; };
+  const textOn = h => lum(h) > 140 ? '#141210' : '#ffffff';
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+
+  // OKLCH, so equal steps on the pad look equal to the eye.
+  const lin = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  const gam = v => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+  function raw(L, C, H) {
+    const a = C * Math.cos(H), b = C * Math.sin(H);
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+  }
+  // Strongest chroma the screen can show at this lightness and hue.
+  function maxC(L, H) { let a = 0, b = 0.4; for (let i = 0; i < 12; i++) { const c = (a + b) / 2; raw(L, c, H).every(v => v >= -0.0005 && v <= 1.0005) ? a = c : b = c; } return a; }
+  const toRgb = ({ L, H, v }) => raw(L, maxC(L, H) * v, H).map(x => gam(clamp(x, 0, 1)));
+  function fromHex(h) {
+    const [r, g, b] = rgb(h).map(lin);
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459085 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+    const H = (Math.atan2(B, A) + 2 * Math.PI) % (2 * Math.PI), C = Math.hypot(A, B), M = maxC(L, H);
+    return { L, H, v: C < 0.004 || M < 0.004 ? 0 : clamp(C / M, 0, 1) };
+  }
+
+  // Eight main colours in the photo (k-means), darkest first.
+  function mainColours(d) {
+    const pts = []; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 127) pts.push([d[i], d[i + 1], d[i + 2]]);
+    if (!pts.length) pts.push([0, 0, 0]); // fully see-through image
+    pts.sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]);
+    let c = Array.from({ length: 8 }, (_, i) => pts[Math.floor((i + 0.5) * pts.length / 8)]);
+    for (let n = 0; n < 10; n++) {
+      const s = c.map(() => [0, 0, 0, 0]);
+      for (const p of pts) { let b = 0, bd = 1e9; c.forEach((q, i) => { const e = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2; if (e < bd) { bd = e; b = i; } }); s[b][0] += p[0]; s[b][1] += p[1]; s[b][2] += p[2]; s[b][3]++; }
+      c = c.map((q, i) => s[i][3] ? s[i].slice(0, 3).map(v => v / s[i][3]) : q);
+    }
+    return c.map(hex).sort((a, b) => lum(a) - lum(b));
+  }
+
+  // ---- Colour picker: one list of colours, shown as dots on the pad and handles on the strip ----
+  const MAX_COLOURS = 5;
+  const stop = (h, at) => ({ hex: h, at, lch: fromHex(h) }); // lch keeps the hue when a colour goes grey
+  const stops = [stop('#141210', 0), stop('#EFE6DE', 1)];
+  for (const s of stops) s.lch.v = 0.75; // near-greys, so give the pad some colour for the first drag
+  let sel = 0, padStrength = -1, painting = false;
+  const setHex = (s, h) => { s.hex = h; s.lch = fromHex(h); };
+  const nameOf = i => i === 0 ? 'Ink' : i === stops.length - 1 ? 'Paper' : 'Mid';
+
+  function photoColours(canvas) {
+    const k = 80 / Math.max(canvas.width, canvas.height), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(canvas.width * k)); c.height = Math.max(1, Math.round(canvas.height * k));
+    const g = c.getContext('2d'); g.drawImage(canvas, 0, 0, c.width, c.height);
+    $('chips').replaceChildren(...mainColours(g.getImageData(0, 0, c.width, c.height).data).map(h => {
+      const b = document.createElement('button'); b.style.background = h; b.setAttribute('aria-label', `Use ${h} from your photo`);
+      b.onclick = () => { setHex(stops[sel], h); changed(); };
+      return b;
+    }));
+    $('fromphoto').hidden = false;
+  }
+  function changed() {
+    render();
+    if (!painting) { painting = true; requestAnimationFrame(() => { painting = false; paintPicker(); }); }
+  }
+  function handles(box, cls, place) {
+    const kids = [...box.getElementsByClassName(cls)];
+    while (kids.length < stops.length) { const b = document.createElement('button'); b.className = cls; box.append(b); kids.push(b); }
+    while (kids.length > stops.length) kids.pop().remove();
+    kids.forEach((b, i) => {
+      b.dataset.i = i; b.style.background = stops[i].hex; b.setAttribute('aria-pressed', i === sel);
+      b.setAttribute('aria-label', `${nameOf(i)} ${stops[i].hex}, arrow keys to move`); place(b, stops[i], i);
+    });
+  }
+  function paintPicker() {
+    const { v } = stops[sel].lch, S = 4;
+    if (v !== padStrength) {
+      const c = $('field').firstElementChild, g = c.getContext('2d');
+      for (let x = 0; x < c.width; x += S) for (let y = 0; y < c.height; y += S) { g.fillStyle = hex(toRgb({ H: x / c.width * 2 * Math.PI, L: 1 - y / c.height, v })); g.fillRect(x, y, S, S); }
+      padStrength = v;
+    }
+    handles($('field'), 'dot', (b, s, i) => { b.style.left = s.lch.H / (2 * Math.PI) * 100 + '%'; b.style.top = (1 - s.lch.L) * 100 + '%'; b.style.color = textOn(s.hex); b.textContent = nameOf(i); });
+    handles($('stops'), 'stop', (b, s) => { b.style.left = s.at * 100 + '%'; });
+    paintRamp();
+    $('vivid').value = v * 100; $('vividname').textContent = nameOf(sel) + ' strength';
+    if (document.activeElement !== $('code')) $('code').value = stops[sel].hex;
+    $('remove').disabled = stops.length < 3; $('add').disabled = stops.length >= MAX_COLOURS;
+  }
+  // A small Atkinson-dithered blend, so the strip shows the mix the photo will get.
+  function paintRamp() {
+    const c = $('ramp').firstElementChild, { width: w, height: h } = c, g = c.getContext('2d'), img = g.createImageData(w, h);
+    const buf = Float32Array.from({ length: w * h }, (_, i) => clamp((i % w) / (w - 1), stops[0].at, stops.at(-1).at)), cols = stops.map(s => rgb(s.hex));
+    for (let i = 0; i < buf.length; i++) {
+      let k = 0; while (k < stops.length - 1 && buf[i] > (stops[k].at + stops[k + 1].at) / 2) k++;
+      img.data.set([...cols[k], 255], i * 4);
+      const e = (buf[i] - stops[k].at) / 8, x = i % w;
+      for (const [dx, dy] of [[1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2]]) if (x + dx >= 0 && x + dx < w) buf[i + dy * w + dx] += e;
+    }
+    g.putImageData(img, 0, 0);
+  }
+  // Drag inside a box, reported as 0..1. Returning false from the first call means don't drag.
+  function dragging(box, move) {
+    box.addEventListener('pointerdown', e => {
+      const r = box.getBoundingClientRect(), at = v => move(clamp((v.clientX - r.left) / r.width, 0, 1), clamp((v.clientY - r.top) / r.height, 0, 1), v);
+      const end = () => { removeEventListener('pointermove', at); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); };
+      if (at(e) === false) return;
+      addEventListener('pointermove', at); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+    });
+  }
+  const select = i => { sel = +i; paintPicker(); };
+  const moveDot = (x, y) => { const s = stops[sel]; s.lch.H = x * 2 * Math.PI * 0.9999; s.lch.L = clamp(1 - y, 0.02, 0.99); s.hex = hex(toRgb(s.lch)); changed(); };
+  const moveStop = x => { const s = stops[sel]; s.at = x; stops.sort((a, b) => a.at - b.at); sel = stops.indexOf(s); changed(); };
+  dragging($('field'), (x, y, e) => {
+    if (e.type === 'pointerdown' && e.target.dataset.i) return select(e.target.dataset.i);
+    moveDot(x, y); // anywhere else on the pad moves the colour you have selected
+  });
+  dragging($('stops'), (x, y, e) => {
+    if (e.type !== 'pointerdown') return moveStop(x);
+    if (!e.target.dataset.i) return false;
+    select(e.target.dataset.i);
+  });
+  for (const id of ['field', 'stops']) $(id).addEventListener('keydown', e => {
+    const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!m || !e.target.dataset.i) return;
+    e.preventDefault(); sel = +e.target.dataset.i; const s = stops[sel];
+    if (id === 'field') return moveDot(clamp(s.lch.H / (2 * Math.PI) + m[0] * 0.02, 0, 1), clamp(1 - s.lch.L + m[1] * 0.02, 0, 1));
+    moveStop(clamp(s.at + m[0] * 0.02, 0, 1)); $('stops').children[sel].focus();
+  });
+  for (const id of ['field', 'stops']) $(id).addEventListener('focusin', e => { if (e.target.dataset.i && +e.target.dataset.i !== sel) select(e.target.dataset.i); });
+  function addAt(at) {
+    if (stops.length >= MAX_COLOURS) return;
+    const k = clamp(stops.findLastIndex(s => s.at <= at), 0, stops.length - 2), a = rgb(stops[k].hex), b = rgb(stops[k + 1].hex);
+    const s = stop(hex(a.map((v, i) => (v + b[i]) / 2)), at);
+    stops.push(s); stops.sort((p, q) => p.at - q.at); sel = stops.indexOf(s); changed();
+  }
+  $('ramp').onclick = e => { const r = $('stops').getBoundingClientRect(); addAt(clamp((e.clientX - r.left) / r.width, 0, 1)); };
+  $('add').onclick = () => { // into the widest gap
+    let k = 0; for (let i = 1; i < stops.length - 1; i++) if (stops[i + 1].at - stops[i].at > stops[k + 1].at - stops[k].at) k = i;
+    addAt((stops[k].at + stops[k + 1].at) / 2);
+  };
+  $('remove').onclick = () => { // a removed end hands its place to its neighbour
+    if (stops.length < 3) return;
+    const [gone] = stops.splice(sel, 1);
+    if (sel === 0) stops[0].at = gone.at; else if (sel === stops.length) stops[--sel].at = gone.at;
+    changed();
+  };
+  $('swap').onclick = () => { const c = stops.map(({ hex, lch }) => ({ hex, lch })).reverse(); stops.forEach((s, i) => Object.assign(s, c[i])); changed(); };
+  $('surprise').onclick = () => { // dark to light, so it always reads
+    const H = Math.random() * 6.28, turn = pick([-1, 1]) * (0.5 + Math.random());
+    stops.forEach((s, i) => setHex(s, hex(toRgb({ L: 0.2 + 0.72 * i / (stops.length - 1), H: (H + turn * i + 12.57) % 6.283, v: 0.6 + Math.random() * 0.4 }))));
+    changed();
+  };
+  $('vivid').oninput = e => { const s = stops[sel]; s.lch.v = e.target.value / 100; s.hex = hex(toRgb(s.lch)); changed(); };
+  $('code').oninput = e => { const h = e.target.value.trim().replace(/^#?/, '#'); if (/^#[0-9a-f]{6}$/i.test(h)) { setHex(stops[sel], h); changed(); } };
+  paintPicker();
+
+  // ---- Zoom and move. zoom 1 fits the space; x and y shift the picture from where the layout puts it. ----
+  const main = $('drop');
+  let view = { zoom: 1, x: 0, y: 0 };
+  const actualZoom = () => src.width / out.offsetWidth; // one photo pixel per screen pixel
+  const maxZoom = () => Math.max(8, 40 * dotsAcross()[0] / out.offsetWidth); // about 40 px a dot
+  function showView() {
+    if (!src) return;
+    const css = getComputedStyle(main), w = out.offsetWidth, h = out.offsetHeight, z = view.zoom = clamp(view.zoom, 1, maxZoom());
+    // Bigger than the space: stop at its edges. Smaller: stay centred.
+    const hold = (v, size, start, from, to) => size * z <= to - from ? size * (1 - z) / 2 : clamp(v, to - start - size * z, from - start);
+    view.x = hold(view.x, w, out.offsetLeft, parseFloat(css.paddingLeft), main.clientWidth - parseFloat(css.paddingRight));
+    view.y = hold(view.y, h, out.offsetTop, parseFloat(css.paddingTop), main.clientHeight - parseFloat(css.paddingBottom));
+    out.style.transform = `translate(${view.x}px, ${view.y}px) scale(${z})`;
+    out.style.setProperty('--zoom', z);
+    main.classList.toggle('zoomed', z > 1);
+    $('zoomto').textContent = Math.round(100 * z / actualZoom()) + '%';
+    $('zoomout').disabled = $('zoomfit').disabled = z <= 1; $('zoomin').disabled = z >= maxZoom();
+  }
+  // Zoom while keeping the point under the cursor (or the middle) where it is.
+  function zoomTo(zoom, cx, cy) {
+    if (!src) return;
+    const r = main.getBoundingClientRect(), css = getComputedStyle(main);
+    const px = (cx === undefined ? main.clientWidth / 2 : cx - r.left) - out.offsetLeft;
+    const py = (cy === undefined ? (main.clientHeight - parseFloat(css.paddingBottom) + parseFloat(css.paddingTop)) / 2 : cy - r.top) - out.offsetTop;
+    const next = clamp(zoom, 1, maxZoom()), k = next / view.zoom;
+    view = { zoom: next, x: px - (px - view.x) * k, y: py - (py - view.y) * k };
+    showView();
+  }
+  const move = (dx, dy) => { view.x += dx; view.y += dy; showView(); };
+  $('zoomin').onclick = () => zoomTo(view.zoom * 1.5);
+  $('zoomout').onclick = () => zoomTo(view.zoom / 1.5);
+  $('zoomfit').onclick = () => zoomTo(1);
+  $('zoomto').onclick = () => zoomTo(actualZoom());
+  main.addEventListener('wheel', e => {
+    if (!src) return;
+    e.preventDefault();
+    const step = e.deltaY * (e.deltaMode ? 16 : 1); // some mice report lines, not pixels
+    zoomTo(view.zoom * Math.exp(-clamp(step, -120, 120) * (e.ctrlKey ? 0.01 : 0.002)), e.clientX, e.clientY); // ctrl = trackpad pinch
+  }, { passive: false });
+  main.addEventListener('dblclick', e => { if (!e.target.closest('.foot, button')) zoomTo(view.zoom > 1 ? 1 : Math.max(4, actualZoom()), e.clientX, e.clientY); });
+  // One finger or the mouse moves it, two fingers pinch.
+  const fingers = new Map();
+  const grip = () => { const [a, b = a] = fingers.values(); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.hypot(a.x - b.x, a.y - b.y) }; };
+  main.addEventListener('pointerdown', e => {
+    if (!src || e.button || e.target.closest('.foot, button')) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); main.classList.add('moving');
+  });
+  addEventListener('pointermove', e => {
+    if (!fingers.has(e.pointerId)) return;
+    const was = grip(); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); const now = grip();
+    if (was.gap && now.gap) zoomTo(view.zoom * now.gap / was.gap, was.x, was.y);
+    move(now.x - was.x, now.y - was.y);
+  });
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (fingers.delete(e.pointerId) && !fingers.size) main.classList.remove('moving'); });
+  out.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const act = { ArrowLeft: () => move(60, 0), ArrowRight: () => move(-60, 0), ArrowUp: () => move(0, 60), ArrowDown: () => move(0, -60), '+': () => zoomTo(view.zoom * 1.5), '=': () => zoomTo(view.zoom * 1.5), '-': () => zoomTo(view.zoom / 1.5), 0: () => zoomTo(1) }[e.key];
+    if (act) { e.preventDefault(); act(); }
+  });
+  $('px').addEventListener('input', showView); // bigger dots lower the closest zoom
+  new ResizeObserver(showView).observe(main);
+
+  // Getting images in: button, drag and drop, paste.
+  for (const id of ['open', 'empty']) $(id).addEventListener('click', () => $('file').click());
+  $('file').addEventListener('change', e => { load(e.target.files[0]); e.target.value = ''; });
+  // The whole page takes drops: a miss would make the browser open the file and leave the tool.
+  ['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); main.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); main.classList.remove('drag'); }));
+  document.addEventListener('drop', e => load(e.dataTransfer.files[0]));
+  document.addEventListener('paste', e => { const f = [...e.clipboardData.files].find(f => f.type.startsWith('image/')); if (f) load(f); });
+})();
+</script>
+</body>
+</html>
