@@ -48,7 +48,7 @@ Every version below came out of Dither Pad's own colour tools. Same photo, same 
 
 ## What it does
 
-- Ten dithering styles: Floyd-Steinberg, Atkinson (the default), Jarvis-Judice-Ninke, Stucki and Sierra Lite for organic grain, Bayer 2×2, 4×4 and 8×8 and horizontal lines for pattern grids, plus random noise and a hard threshold.
+- Eleven dithering styles: Floyd-Steinberg, Atkinson (the default), Jarvis-Judice-Ninke, Stucki and Sierra Lite for organic grain, Bayer 2×2, 4×4 and 8×8 and horizontal lines for pattern grids, plus random noise and a hard threshold.
 - Pixel size from 1 to 12, so each dot can be a chunky block or a single pixel.
 - Fine tune: threshold, brightness, contrast, grain spread and invert.
 - Two to five colours, set with the tools above.
