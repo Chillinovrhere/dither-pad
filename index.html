@@ -131,6 +131,13 @@
   .done { display: grid; gap: 8px; padding: 12px 16px; border-top: 1.5px solid var(--ink); }
   .done p { margin: 0; }
   .twin { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+  /* The finished picture, for phones that save by holding it. Takes the place of everything under the title. */
+  .taking > .preview, .taking > .opts { display: none; }
+  .take { grid-column: 1 / -1; grid-row: 2 / -1; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 14px; padding: 16px; min-height: 0; }
+  .take p { margin: 0; text-align: center; }
+  .take .how { font-size: 16px; outline: 0; }
+  .take img { place-self: center; min-width: 0; min-height: 0; max-width: 100%; max-height: 100%; }
+  .take .last { display: grid; gap: 10px; }
   @media (max-width: 760px) {
     dialog { width: 100vw; height: 94vh; height: 94dvh; margin: auto 0 0; border-width: 1.5px 0 0; }
     dialog[open] { grid-template: auto 34vh minmax(0, 1fr) / minmax(0, 1fr); }
@@ -275,6 +282,14 @@
       <button class="btn" id="save">Save</button>
       <div class="twin"><button class="plain" id="copy">Copy image</button><button class="plain" id="share" hidden>Share</button></div>
       <p class="hint" id="msg" role="status"></p>
+    </div>
+  </div>
+  <div class="take" id="take" hidden>
+    <p class="how" id="how" tabindex="-1"><b>Press and hold the picture</b>, then tap <b>Save to Photos</b>.</p>
+    <img id="final" alt="Your finished picture">
+    <div class="last">
+      <p class="hint" id="stuck" hidden></p>
+      <div class="twin"><button class="plain" id="back">Back</button><button class="plain" id="tofiles">Save to Files</button></div>
     </div>
   </div>
 </dialog>
@@ -595,7 +610,7 @@
   const fileName = o => `${srcName}-${$('algo').value}-${o.w * o.k}x${o.h * o.k}.${o.type}`;
   const tell = t => { $('msg').textContent = t; };
 
-  $('opensave').onclick = () => { tell(''); sheet.showModal(); paintSheet(); };
+  $('opensave').onclick = () => { hideFinal(); tell(''); sheet.showModal(); paintSheet(); };
   $('closesheet').onclick = () => sheet.close();
   sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); });
   $('choices').addEventListener('submit', e => e.preventDefault());
@@ -637,15 +652,51 @@
     moveCrop(o.x + d[0] * step, o.y + d[1] * step);
   });
 
-  $('save').addEventListener('click', async () => {
+  // An iPhone puts downloads in Files, where nobody looks for a photo. Browsers inside apps like Instagram can't
+  // download at all. Holding down on a real picture saves it to Photos in both, so they get the picture instead.
+  const UA = navigator.userAgent, IOS = /iP(hone|ad|od)/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const IN_APP = /Instagram|FBA[NV]|FB_IAB|musical_ly|Bytedance|TikTok|Twitter|LinkedInApp|Snapchat|Pinterest|; wv\)/i.test(UA) || (IOS && !/Safari\//.test(UA));
+  const elsewhere = `open ${location.host} in ${IOS ? 'Safari' : 'Chrome'}`;
+  if (!IOS) $('how').innerHTML = '<b>Press and hold the picture</b>, then pick <b>save</b> or <b>download</b>.';
+  if (IN_APP) { $('tofiles').hidden = true; $('stuck').hidden = false; $('stuck').textContent = `Nothing there to tap? Then ${elsewhere}.`; }
+
+  async function download(o) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await makeFile(o));
+    a.download = fileName(o);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+  }
+  async function showFinal(o) {
+    tell('Getting your picture ready...');
+    const b = await makeFile(o);
+    tell('');
+    if (!sheet.open) return; // closed while it was being made
+    hideFinal();
+    $('final').src = URL.createObjectURL(b);
+    $('final').classList.toggle('checker', $('clear').checked && o.type === 'png');
+    $('take').hidden = false; sheet.classList.add('taking'); $('how').focus();
+  }
+  function hideFinal() {
+    if ($('take').hidden) return;
+    URL.revokeObjectURL($('final').src); $('final').removeAttribute('src');
+    $('take').hidden = true; sheet.classList.remove('taking'); paintMini();
+  }
+  $('back').onclick = () => { hideFinal(); $('save').focus(); };
+  sheet.addEventListener('close', hideFinal);
+  $('tofiles').addEventListener('click', async () => {
     const o = job();
+    hideFinal();
+    try { await download(o); tell('Look in the Files app, under Downloads.'); } catch (e) { tell(e.message); }
+  });
+
+  $('save').addEventListener('click', async () => {
+    const o = job(), photo = o.type !== 'svg';
+    if (!photo && IN_APP) return tell(`This app can't save an SVG. Pick PNG, or ${elsewhere}.`);
     try {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(await makeFile(o));
-      a.download = fileName(o);
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 20000);
-      tell('Saved.');
+      if (photo && (IOS || IN_APP)) return await showFinal(o);
+      await download(o);
+      tell(IOS ? 'Look in the Files app, under Downloads.' : 'Saved.');
     } catch (e) { tell(e.message); }
   });
   $('copy').hidden = !(navigator.clipboard?.write && window.ClipboardItem);

@@ -58,6 +58,7 @@ Every version below came out of Dither Pad's own colour tools. Same photo, same 
 - Export at the original size, 2x, 4x, or a width you type. Dots always stay perfect squares, so it picks the closest whole number.
 - Optional see-through background for PNG and SVG (the lightest colour becomes empty).
 - Copy the image to the clipboard, or share it from the browser's share sheet where the device supports that.
+- On an iPhone, or inside an app's own browser like Instagram's, Save shows the finished picture to press and hold, so it lands in Photos.
 - Big photos are handled in a background worker, with a lighter draft while you drag a slider.
 
 <img src="docs/screenshot-mobile.png" alt="Dither Pad on a phone" width="260" align="right">
