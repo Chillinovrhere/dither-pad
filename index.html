@@ -5,10 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dither Pad</title>
 <meta name="description" content="Turn any photo into crisp dither art in your own colours. Free, runs in your browser, saves as a PNG, JPG or SVG.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ditherpad.vercel.app/">
+<meta property="og:title" content="Dither Pad">
+<meta property="og:description" content="Turn any photo into crisp dither art in your own colours. Free, runs in your browser, saves as a PNG, JPG or SVG.">
+<meta property="og:image" content="https://ditherpad.vercel.app/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A marble head before and after dithering">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4' shape-rendering='crispEdges'%3E%3Cpath fill='%23EFE6DE' d='M0 0h4v4H0z'/%3E%3Cpath fill='%239A0002' d='M0 0h1v1H0zM2 0h1v1H2zM1 1h1v1H1zM3 1h1v1H3zM0 2h4v1H0zM0 3h4v1H0z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
   :root {
     --cream: #EFE6DE;
@@ -134,6 +143,7 @@
     #out { --fit: calc(46vh - 72px); }
     .foot { height: 50px; padding: 0 12px; }
     .zoom button { height: 44px; }
+    .info { max-height: 3.6em; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; } /* room for a whole error message */
     body { display: flex; flex-direction: column; height: auto; }
     select, summary, .check { min-height: 44px; }
     summary { align-content: center; }
